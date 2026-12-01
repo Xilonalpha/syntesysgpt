@@ -33,9 +33,7 @@
     <string name="paywall_title">SYNTHESIS PRO OBSERVATORY LICENSE</string>
     <string name="paywall_subtitle">Your 60-minute full research trial has ended. Subscribe to unlock unconstrained scientific computing and hardware control.</string>
     <string name="plan_monthly_title">Monthly Access Plan</string>
-    <string name="plan_monthly_price">9.99 € / month</string>
     <string name="plan_yearly_title">Annual Observatory License</string>
-    <string name="plan_yearly_price">75.00 € / year (-37% discount)</string>
     <string name="btn_subscribe">SUBSCRIBE WITH GOOGLE PLAY</string>
     <string name="btn_restore_purchases">RESTORE PURCHASES</string>
 

@@ -31,9 +31,8 @@ class MonetizationAndExportTest {
         val monthly = SubscriptionPlan.MONTHLY
         val yearly = SubscriptionPlan.YEARLY
 
-        assertEquals("Monthly price must be 9.99 €", "9.99 €", monthly.priceFormatted)
-        assertEquals("Yearly price must be 75.00 €", "75.00 €", yearly.priceFormatted)
-        assertTrue("Yearly plan should highlight discount", yearly.period.contains("reducere"))
+        assertEquals("pe lună", monthly.period)
+        assertEquals("pe an", yearly.period)
     }
 
     @Test

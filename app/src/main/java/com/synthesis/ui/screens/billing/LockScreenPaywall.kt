@@ -31,6 +31,13 @@ fun LockScreenPaywall(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val service = subscriptionManager.playBillingService
+    val products by service.availableProducts.collectAsState()
+    val monthly = products.find { it.productId == SubscriptionPlan.MONTHLY.id }
+    val yearly = products.find { it.productId == SubscriptionPlan.YEARLY.id }
+    LaunchedEffect(service) {
+        if (service.isBillingClientReady()) service.querySubscriptionProducts()
+    }
     var isProcessing by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -111,19 +118,19 @@ fun LockScreenPaywall(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                "CEL MAI AVANTAJOS (-37% REDUCERE)",
+                                "ABONAMENT ANUAL",
                                 color = AccentGreen,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
-                        Text("75.00 € / an", style = MaterialTheme.typography.titleLarge, color = AccentGreen, fontWeight = FontWeight.Bold)
+                        Text(yearly?.let { "${it.formattedPrice} / an" } ?: "Preț indisponibil", style = MaterialTheme.typography.titleLarge, color = AccentGreen, fontWeight = FontWeight.Bold)
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text("Abonament Anual PRO", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Text("Echivalentul a doar 6.25 € / lună. Include alerte live GPS de tranzit și export nelimitat de coordonate.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Se reînnoiește anual până la anulare. Include alerte live GPS de tranzit și export nelimitat de coordonate.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
@@ -138,14 +145,14 @@ fun LockScreenPaywall(
                                 }
                             }
                         },
-                        enabled = !isProcessing,
+                        enabled = yearly != null && activity != null && !isProcessing,
                         colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = Color.Black),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isProcessing) "SE PROCESEAZĂ..." else "ACTIVEAZĂ PLAN ANUAL (75 €)", fontWeight = FontWeight.Bold)
+                        Text(if (isProcessing) "SE PROCESEAZĂ..." else "ACTIVEAZĂ PLAN ANUAL", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -166,11 +173,11 @@ fun LockScreenPaywall(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Abonament Lunar", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                        Text("9.99 € / lună", style = MaterialTheme.typography.titleMedium, color = AccentCyan, fontWeight = FontWeight.Bold)
+                        Text(monthly?.let { "${it.formattedPrice} / lună" } ?: "Preț indisponibil", style = MaterialTheme.typography.titleMedium, color = AccentCyan, fontWeight = FontWeight.Bold)
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("Acces complet lună de lună, fără angajament pe termen lung. Poți anula oricând.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Abonamentul se reînnoiește lunar. Poți anula oricând.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(
@@ -185,13 +192,13 @@ fun LockScreenPaywall(
                                 }
                             }
                         },
-                        enabled = !isProcessing,
+                        enabled = monthly != null && activity != null && !isProcessing,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentCyan),
                         border = BorderStroke(1.dp, AccentCyan),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
-                        Text(if (isProcessing) "SE PROCESEAZĂ..." else "ACTIVEAZĂ PLAN LUNAR (9.99 €)", fontWeight = FontWeight.SemiBold)
+                        Text(if (isProcessing) "SE PROCESEAZĂ..." else "ACTIVEAZĂ PLAN LUNAR", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

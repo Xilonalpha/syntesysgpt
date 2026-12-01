@@ -14,10 +14,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class SubscriptionPlan(val id: String, val title: String, val priceFormatted: String, val period: String) {
-    NONE("none", "Free Trial", "0.00 €", "60 minute"),
-    MONTHLY(PlayBillingService.SKU_MONTHLY, "Abonament Lunar", "9.99 €", "pe lună"),
-    YEARLY(PlayBillingService.SKU_YEARLY, "Abonament Anual (Recomandat)", "75.00 €", "pe an (-37% reducere)")
+enum class SubscriptionPlan(val id: String, val title: String, val period: String) {
+    NONE("none", "Free Trial", "60 minute"),
+    MONTHLY(PlayBillingService.SKU_MONTHLY, "Abonament Lunar", "pe lună"),
+    YEARLY(PlayBillingService.SKU_YEARLY, "Abonament Anual (Recomandat)", "pe an")
 }
 
 @Singleton
@@ -146,7 +146,7 @@ class SubscriptionManager @Inject constructor(
         if (activity != null) {
             playBillingService.launchBillingFlow(activity, plan.id, handleResult)
         } else {
-            playBillingService.launchPurchaseFlow(plan.id, handleResult)
+            handleResult(PurchaseVerificationResult.Failed("Deschide oferta în aplicație pentru a continua prin Google Play."))
         }
 
         return success

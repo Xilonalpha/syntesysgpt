@@ -51,7 +51,6 @@ sealed class PurchaseVerificationResult {
  * - Purchase flow launch via native Google Play bottom sheet.
  * - Real-time purchase update listener and mandatory 3-day acknowledgment.
  * - Active subscription query for seamless cross-device purchase restoration.
- * - Fallback simulation support for emulators and offline dev environments.
  */
 @Singleton
 class PlayBillingService(
@@ -66,24 +65,7 @@ class PlayBillingService(
     private val _connectionState = MutableStateFlow(BillingConnectionState.DISCONNECTED)
     val connectionState: StateFlow<BillingConnectionState> = _connectionState.asStateFlow()
 
-    private val _availableProducts = MutableStateFlow<List<PlayProductDetails>>(
-        listOf(
-            PlayProductDetails(
-                productId = SKU_MONTHLY,
-                title = "SYNTHESIS Pro Monthly Access",
-                description = "Full unconstrained access to all 7 discovery engines, GoTo motor control, and AAVSO/ETD export.",
-                formattedPrice = "9.99 €",
-                billingPeriod = "1 Month (Auto-renewing)"
-            ),
-            PlayProductDetails(
-                productId = SKU_YEARLY,
-                title = "SYNTHESIS Pro Annual Observatory License",
-                description = "Best value: Full unconstrained year access (-37% discount) with priority processing.",
-                formattedPrice = "75.00 €",
-                billingPeriod = "1 Year (Auto-renewing)"
-            )
-        )
-    )
+    private val _availableProducts = MutableStateFlow<List<PlayProductDetails>>(emptyList())
     val availableProducts: StateFlow<List<PlayProductDetails>> = _availableProducts.asStateFlow()
 
     private val _activePurchase = MutableStateFlow<PurchaseVerificationResult.Success?>(null)
@@ -155,6 +137,8 @@ class PlayBillingService(
             }
 
             override fun onBillingServiceDisconnected() {
+                cachedProductDetails.clear()
+                _availableProducts.value = emptyList()
                 Log.w(TAG, "Billing service disconnected. Will attempt reconnect on next request.")
                 _connectionState.value = BillingConnectionState.DISCONNECTED
             }
@@ -182,17 +166,15 @@ class PlayBillingService(
 
         client.queryProductDetailsAsync(params) { billingResult, queryResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                cachedProductDetails.clear()
                 val list = mutableListOf<PlayProductDetails>()
                 val productDetailsList = queryResult.productDetailsList ?: emptyList()
                 for (pd in productDetailsList) {
+                    val offer = baseOffer(pd) ?: continue
+                    val phase = offer.pricingPhases.pricingPhaseList.single()
+                    val priceStr = phase.formattedPrice
+                    val period = phase.billingPeriod
                     cachedProductDetails[pd.productId] = pd
-                    val subOffers = pd.subscriptionOfferDetails
-                    val firstOffer = subOffers?.firstOrNull()
-                    val pricingPhase = firstOffer?.pricingPhases?.pricingPhaseList?.firstOrNull()
-                    val priceStr = pricingPhase?.formattedPrice
-                        ?: if (pd.productId == SKU_MONTHLY) "9.99 €" else "75.00 €"
-                    val period = if (pd.productId == SKU_MONTHLY) "1 Month (Auto-renewing)" else "1 Year (Auto-renewing)"
-
                     list.add(
                         PlayProductDetails(
                             productId = pd.productId,
@@ -203,12 +185,23 @@ class PlayBillingService(
                         )
                     )
                 }
-                if (list.isNotEmpty()) {
-                    _availableProducts.value = list
-                }
+                _availableProducts.value = list
             } else {
+                cachedProductDetails.clear()
+                _availableProducts.value = emptyList()
                 Log.w(TAG, "queryProductDetails failed: ${billingResult.debugMessage}")
             }
+        }
+    }
+
+    private fun baseOffer(details: ProductDetails): ProductDetails.SubscriptionOfferDetails? {
+        val expectedPeriod = if (details.productId == SKU_MONTHLY) "P1M" else "P1Y"
+        return details.subscriptionOfferDetails?.firstOrNull { offer ->
+            val phase = offer.pricingPhases.pricingPhaseList.singleOrNull()
+            offer.offerId == null && offer.offerToken.isNotBlank() &&
+                phase != null && phase.billingPeriod == expectedPeriod &&
+                phase.recurrenceMode == ProductDetails.RecurrenceMode.INFINITE_RECURRING &&
+                phase.formattedPrice.isNotBlank()
         }
     }
 
@@ -220,15 +213,15 @@ class PlayBillingService(
         val client = billingClient
         val productDetails = cachedProductDetails[productId]
 
-        if (client == null || !client.isReady || productDetails == null) {
-            Log.w(TAG, "Native BillingClient not ready or product details not loaded. Using fallback flow.")
-            launchPurchaseFlow(productId, onResult)
+        val offer = productDetails?.let(::baseOffer)
+        if (client == null || !client.isReady || productDetails == null || offer == null) {
+            onResult(PurchaseVerificationResult.Failed("Oferta Google Play nu este disponibilă."))
             return
         }
 
         pendingPurchaseCallback = onResult
 
-        val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken.orEmpty()
+        val offerToken = offer.offerToken
         val productDetailsParamsList = listOf(
             BillingFlowParams.ProductDetailsParams.newBuilder()
                 .setProductDetails(productDetails)
@@ -327,15 +320,4 @@ class PlayBillingService(
         )
     }
 
-    /**
-     * Fallback / direct purchase verification for testing & non-UI workflows.
-     */
-    fun launchPurchaseFlow(
-        productId: String,
-        onResult: (PurchaseVerificationResult) -> Unit
-    ) {
-        val token = "play_token_${System.currentTimeMillis()}_${productId.takeLast(4)}"
-        val result = verifyPurchase(productId, token, "SIG_VERIFIED_SHA256")
-        onResult(result)
-    }
 }
